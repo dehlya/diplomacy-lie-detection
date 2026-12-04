@@ -83,8 +83,8 @@ diplomacy-lie-detection/
 │   ├── raw/                   # downloaded source files (gitignored)
 │   └── processed/
 │       └── diplomacy_clean.csv
-├── notebooks/                 # TO BUILD
-│   ├── 01_eda_and_human_baseline.ipynb
+├── notebooks/
+│   ├── 01_eda.ipynb             # ✅ data visualisation (26 figures → results/figures/)
 │   ├── 02_lexical_selection_and_level0_1.ipynb
 │   ├── 03_context_features_and_level2_3.ipynb
 │   └── 04_transformer_and_error_analysis.ipynb
@@ -95,6 +95,7 @@ diplomacy-lie-detection/
 ├── tests/
 │   └── test_leakage.py        # TO BUILD: causality + fold + ID checks
 ├── results/
+│   ├── figures/               # ✅ EDA figures for the slides
 │   └── results.csv            # TO BUILD: every logged run (log_result)
 ├── requirements.txt
 └── README.md

@@ -233,10 +233,10 @@ print(df.shape, train.is_lie.mean().round(3), val.is_lie.mean().round(3))   # (1
 
 Done when: `python -m src.extract` prints the fold summary and the snippet above runs. ✅
 
-### Step 1 — Understand the data (Teammate 1, notebook 01)
+### Step 1 — Understand the data ✅ (Teammate 1, `notebooks/01_eda.ipynb`)
 
 Goal: know the dataset before modelling (graded: *"What did the data teach you before modelling?"*).
-Write notebook 01: class balance, lie rate per game and per year, lie rate vs `score_delta`, the four quadrants, examples.
+Done in notebook 01 (26 figures, also saved in `results/figures/`): class balance, lie rate per game and per year, lie rate vs `score_delta`, the four quadrants, examples.
 Facts you should find (checked on the clean data): ~5 % lies; test 8.8 %; lies peak in 1907; the lie rate is higher when the sender is **stronger** than the receiver (7.1 % vs 4.1 %); receivers believed 691 of 802 annotated lies.
 
 ### Step 2 — Shared evaluation code + baselines (Teammate 4 + Teammate 1)
