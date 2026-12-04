@@ -89,14 +89,15 @@ def build_clean(raw_dir: Path = RAW) -> pd.DataFrame:
     df["receiver"] = "g" + df["game_id"].astype(str) + "-" + df["receiver_country"]
     df["reply_to"] = df.groupby("conversation_id")["id"].shift(1)
 
-    df["is_lie"] = (~df["speaker_intention"]).astype(int)                                # target
+    df["is_lie"] = (~df["speaker_intention"]).astype(int)                                # target (sender said "lie")
     df["receiver_suspects"] = df["receiver_perception"].map({True: 0, False: 1, "NOANNOTATION": np.nan})
-    df["receiver_perception"] = df["receiver_perception"].map({True: True, False: False, "NOANNOTATION": np.nan})
+    # speaker_intention and receiver_perception are only the opposites of is_lie / receiver_suspects:
+    # not kept, so the answer can never be used as a feature by mistake.
     df["deception_quadrant"] = [_quadrant(l, s) for l, s in zip(df["is_lie"], df["receiver_suspects"])]
 
     cols = ["id", "fold", "game_id", "conversation_id", "speaker", "receiver", "speaker_country", "receiver_country",
             "relative_message_index", "absolute_message_index", "reply_to", "text", "n_lines",
-            "is_lie", "speaker_intention", "receiver_perception", "receiver_suspects", "deception_quadrant",
+            "is_lie", "receiver_suspects", "deception_quadrant",
             "game_score", "score_delta", "year", "season"]
     return df[cols]
 

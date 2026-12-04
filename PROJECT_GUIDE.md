@@ -46,7 +46,7 @@ A **conversation** = all messages between two countries in one game (e.g. `Game1
 
 | Column | Meaning |
 | --- | --- |
-| `is_lie` | **our target**: 1 if the sender marked the message as a lie (`speaker_intention == False`) |
+| `is_lie` | **our target**: 1 if the sender marked the message as a lie (the raw `sender_labels` is False) |
 | `receiver_suspects` | 1 if the receiver thought it was a lie, 0 if they believed it, empty if they didn't annotate (~9 %) |
 | `deception_quadrant` | the combination of both: |
 
