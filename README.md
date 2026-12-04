@@ -84,7 +84,7 @@ diplomacy-lie-detection/
 │   └── processed/
 │       └── diplomacy_clean.csv
 ├── notebooks/
-│   ├── 01_eda.ipynb             # ✅ data visualisation (26 figures → results/figures/)
+│   ├── 01_eda.ipynb             # ✅ data visualisation (36 figures → results/figures/)
 │   ├── 02_lexical_selection_and_level0_1.ipynb
 │   ├── 03_context_features_and_level2_3.ipynb
 │   └── 04_transformer_and_error_analysis.ipynb
