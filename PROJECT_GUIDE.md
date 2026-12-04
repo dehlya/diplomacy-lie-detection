@@ -1,6 +1,6 @@
 # Project guide — explanations and step-by-step
 
-> **Where we are (4 Dec):** the data is ready and the logistic-regression ladder (Levels 0–3) is done. **Nothing else is built yet**: Steps 5–13 are yours to do. Start with Step 0 (setup + importing the data), then follow the steps in order.
+> **Where we are (4 Dec):** only the **data import and cleaning** exist (`src/extract.py` → `data/processed/diplomacy_clean.csv`). Everything else — features, evaluation code, leakage tests, notebooks, models — is **to build**, following Part B from Step 1. Function names in this guide (`build_features`, `make_level_pipeline`, `evaluate_scores`, `tune_threshold`, …) are the **planned** names, not existing code.
 
 This guide explains **what** we are doing and **why**, then walks through the project **step by step**, from installing the repo to presenting on 18 December. The technical spec (levels, rules, roles) is in [`README.md`](README.md); this file is the "how to go through it" companion.
 
@@ -76,7 +76,7 @@ All our metrics come from the **confusion matrix** of the lie class:
 | **Macro-F1** | mean of the F1 of class "lie" and class "truth" | overall balance between the two classes |
 | **PR-AUC** | area under the precision–recall curve | quality of the model's *scores*, over all thresholds; random ≈ the lie rate (0.04–0.09) |
 
-`src/evaluate.py` computes all of them with `evaluate_scores(y_true, scores, threshold)`.
+sklearn has them all (`precision_score`, `recall_score`, `f1_score(pos_label=1)`, `f1_score(average="macro")`, `average_precision_score`). Wrap them in one helper, `evaluate_scores(y_true, scores, threshold)` in `src/evaluate.py` (Step 2), so everyone computes them the same way.
 
 ### A5. Train / Validation / Test, and why we split by game
 
@@ -96,16 +96,16 @@ Two consequences:
 
 **Leakage** = the model uses information it couldn't have when a new message arrives → great scores that collapse in reality.
 
-| Trap | Why it's leakage | What the repo does |
+| Trap | Why it's leakage | What we must do |
 | --- | --- | --- |
 | Random split across messages | the same games/players on both sides | official game-level folds; `GroupKFold(groups=game_id)` |
 | Fitting TF-IDF / scaler on all data | the vocabulary and means "see" Validation/Test | everything inside a sklearn `Pipeline`, fitted on Train only |
-| Player or country IDs as features | the model memorises "this player lies a lot" | `speaker`, `receiver`, countries are in `NEVER_FEATURES` |
-| Country / place names in the text | a betrayal in Train mentions "Munich" → Munich looks suspicious | `text_masked` replaces them with `COUNTRYTOKEN` / `LOCTOKEN` |
+| Player or country IDs as features | the model memorises "this player lies a lot" | never use `speaker`, `receiver` or the countries as features (keep a `NEVER_FEATURES` list) |
+| Country / place names in the text | a betrayal in Train mentions "Munich" → Munich looks suspicious | build a `text_masked` column that replaces them with `COUNTRYTOKEN` / `LOCTOKEN` (map gazetteer) |
 | "Has this player lied before?" | uses past **labels**, unknown at prediction time | not a feature |
-| Rolling averages including the current message | the feature contains the answer's own message | `shift(1)` + expanding mean; tested by `tests/test_leakage.py` |
+| Rolling averages including the current message | the feature contains the answer's own message | `shift(1)` + expanding mean; write a test that cuts conversations short and checks no feature changes |
 | Receiver annotations as features | humans annotated live, but a deployed system wouldn't have them | allowed for the *previous* message only, reported **with and without** |
-| Choosing anything on Test | Test becomes a second validation set | `get_test(df)` raises an error unless `unlock=True` |
+| Choosing anything on Test | Test becomes a second validation set | keep Test aside, e.g. a `get_test(df)` helper that refuses unless `unlock=True` |
 
 ### A7. The four context levels
 
@@ -118,13 +118,13 @@ Each level **adds** information to the previous one; the same splits and metrics
 | **2** | + the previous message and how the sender's style shifted vs their own past messages | does knowing the context of the conversation help? |
 | **3** | + the game situation (supply centres, power gap, year, turn) | does the incentive to betray (power asymmetry) help? |
 
-In code: `make_level_pipeline(level, model, mask_geo=True)` builds exactly the right inputs for each level.
+In code (to build): one function, e.g. `make_level_pipeline(level, model, mask_geo=True)`, that builds exactly the right inputs for each level — so every model sees the same features.
 
 ### A8. The features, in plain words
 
 **Level 0 — words.** TF-IDF turns each message into a long vector: one entry per word or word sequence (1–3 words), weighted by how frequent it is in this message and how rare overall. Settings: `min_df=5` (ignore n-grams seen in fewer than 5 messages), `max_df=0.90` (ignore those in more than 90 %), **no stopword removal** — "I", "we", "not", "would" are exactly the words that carry deception cues.
 
-**Level 1 — style** (`stylometric_features`):
+**Level 1 — style** (to build: `stylometric_features`):
 
 | Group | Examples | Why it might matter |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ In code: `make_level_pipeline(level, model, mask_geo=True)` builds exactly the r
 | negation, future, alliance, threat, apology, gratitude words | | strategic framing |
 | rates | each count ÷ number of words | so long messages don't dominate |
 
-**Level 2 — context** (`context_features`, all computed from messages *before* the current one):
+**Level 2 — context** (to build: `context_features`, all computed from messages *before* the current one):
 
 | Feature | Meaning |
 | --- | --- |
@@ -146,7 +146,7 @@ In code: `make_level_pipeline(level, model, mask_geo=True)` builds exactly the r
 | `sender_suspected_partner_before` | has the current sender suspected the partner earlier in this conversation |
 | `len_ratio_vs_own_history`, `*_shift` | is this message longer / more "I" / more reassuring than this sender usually writes **in this conversation** |
 
-**Level 3 — game state** (`game_state_features`): `game_score` (sender's supply centres), `receiver_score`, `score_delta` (sender − receiver), `sender_stronger`, `year`, `season_idx`, `game_time`, `relative_message_index`.
+**Level 3 — game state** (to build: `game_state_features`; the raw columns are already in the clean CSV): `game_score` (sender's supply centres), `receiver_score`, `score_delta` (sender − receiver), `sender_stronger`, `year`, `season_idx`, `game_time`, `relative_message_index`.
 
 ### A9. The models, from simple to complex
 
@@ -161,36 +161,31 @@ In code: `make_level_pipeline(level, model, mask_geo=True)` builds exactly the r
 
 ### A10. The decision threshold
 
-Models output a **score** (e.g. a probability). We flag a lie when the score is above a **threshold**. The default 0.5 is arbitrary — with rare lies it is usually wrong. `tune_threshold(val.is_lie, scores_val)` tries every threshold on **Validation** and keeps the one with the best Lie-F1. That threshold is then **frozen** and used on Test.
+Models output a **score** (e.g. a probability). We flag a lie when the score is above a **threshold**. The default 0.5 is arbitrary — with rare lies it is usually wrong. A helper `tune_threshold(val.is_lie, scores_val)` (to write) tries every threshold on **Validation** and keeps the one with the best Lie-F1. That threshold is then **frozen** and used on Test.
 
 Lower threshold → more flagged → recall ↑, precision ↓. Higher → the opposite. PR-AUC doesn't depend on the threshold, which is why we report it too.
 
 ### A11. Reading the results honestly
 
-Current Validation results (same logistic regression at every level, masked vocabulary — `results/results.csv`):
+No model results yet. The reference points, computed from the clean data: the **human receivers** score a Lie-F1 of about **0.08 on Validation** (game 11) and **0.23 on Test** (games 4 and 12); always answering "truth" scores **0**.
 
-| | Lie-F1 | PR-AUC | Precision | Recall |
-| --- | --- | --- | --- | --- |
-| Human receivers (game 11) | 0.082 | — | 0.085 | 0.080 |
-| Level 0 — words | 0.148 | 0.083 | 0.089 | 0.429 |
-| Level 1 — + style | 0.183 | 0.091 | 0.123 | 0.357 |
-| Level 2 — + context | 0.202 | 0.131 | 0.348 | 0.143 |
-| Level 3 — + game state | **0.242** | **0.142** | 0.279 | 0.214 |
-
-How to talk about it:
-- Each level adds signal — that's the core finding of the ablation.
-- Scores are low **in absolute terms** (0.24 Lie-F1): lying is hard to detect, even for the people playing (humans: 0.08 on this game, 0.23 on the test games).
+How to talk about the results once you have them:
+- The ablation's finding is the **difference between levels**, not one big number.
+- Expect low scores **in absolute terms**: lying is hard to detect, even for the people playing.
 - 56 validation lies → differences of ±0.02 are noise. Confirm important comparisons with grouped cross-validation on Train.
 - Compare models and humans on the **same fold**.
 
 ### A12. How the code is organised
 
 ```
-src/extract.py   raw files ──► diplomacy_clean.csv   (+ checks)
-src/features.py  clean df ──► all features            build_features(df)
+EXISTS
+src/extract.py   raw files ──► diplomacy_clean.csv   (+ checks)       python -m src.extract
+
+TO BUILD
+src/evaluate.py  scores  ──► metrics, threshold       evaluate_scores / tune_threshold / log_result   (Step 2)
+src/features.py  clean df ──► all features            build_features(df)                               (Steps 3–6)
                  level   ──► sklearn Pipeline         make_level_pipeline(level, model)
-src/evaluate.py  scores  ──► metrics, threshold       evaluate_scores / tune_threshold / log_result
-tests/           leakage tests                        python -m tests.test_leakage
+tests/           leakage tests                        python -m tests.test_leakage                     (Step 6)
 notebooks/01-04  analyses, one per role
 results/results.csv  every logged run (model, level, split, metrics)
 ```
@@ -199,16 +194,16 @@ results/results.csv  every logged run (model, level, split, metrics)
 
 ## Part B — Step by step
 
-Each step: **goal → how → done when**. Steps 1–4 are done; the timeline is the lab calendar.
+Each step: **goal → how → done when**. Only Step 0 is done; the timeline is the lab calendar. From Step 2 on, snippets use the helper names you write in Steps 2–3.
 
 | Date | Lab | Steps |
 | --- | --- | --- |
-| 27 Nov | dataset check, proposal | 0–4 ✅ |
-| **4 Dec** | **baseline, models** | 5–8 |
+| 27 Nov | dataset check, proposal | 0 ✅ |
+| **4 Dec** | **baseline, models** | 1–8 |
 | 11 Dec | error analysis, slides | 9–12 |
 | 18 Dec | **presentations** | 13 |
 
-### Step 0 — Set up (everyone, 15 min)
+### Step 0 — Set up and import the data ✅ (everyone, 15 min)
 
 ```bash
 git clone <repo-url> && cd diplomacy-lie-detection
@@ -216,51 +211,75 @@ python -m venv .venv
 .venv\Scripts\activate            # Windows   (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 python -m src.extract             # rebuilds data/processed/diplomacy_clean.csv
-python -m tests.test_leakage      # 3 × OK
 ```
 
 **Importing the data.** You never download anything by hand: `python -m src.extract` does it.
 
 1. It downloads the 3 raw files (`train.jsonl`, `validation.jsonl`, `test.jsonl`) from the authors' GitHub into `data/raw/` (not committed to git).
 2. It flattens them: each raw line is a whole conversation with lists of messages → one row per message.
-3. It adds the clean columns (`is_lie`, `receiver_suspects`, `deception_quadrant`, `score_delta`, `year`, `season`…), runs sanity checks (17,289 rows, 12 games, lie rates) and saves `data/processed/diplomacy_clean.csv`.
+3. Messages written over several lines (e.g. order lists) are put on one line, with ` | ` where the line breaks were; `n_lines` keeps how many lines there were.
+4. It adds the clean columns (`is_lie`, `receiver_suspects`, `deception_quadrant`, `score_delta`, `year`, `season`…), runs sanity checks (17,289 rows, 12 games, lie rates) and saves `data/processed/diplomacy_clean.csv`.
 
 Then in any notebook (run Jupyter from the repo root):
 
 ```python
 from src.extract import load_clean
-from src.features import build_features
-from src.evaluate import splits
 
-df = load_clean()            # the clean CSV, one row per message
-df = build_features(df)      # + style, context and game-state columns
-train, val = splits(df)      # Train and Validation only; Test stays locked
-print(df.shape, train.is_lie.mean(), val.is_lie.mean())
+df = load_clean()                          # the clean CSV, one row per message
+train = df[df.fold == "Train"]
+val   = df[df.fold == "Validation"]        # don't touch df[df.fold == "Test"] until Step 10
+print(df.shape, train.is_lie.mean().round(3), val.is_lie.mean().round(3))   # (17289, 21) 0.045 0.04
 ```
 
-Done when: the three tests print `OK` and notebook 01 runs top to bottom.
+Done when: `python -m src.extract` prints the fold summary and the snippet above runs. ✅
 
-### Step 1 — Understand the data ✅ (Teammate 1, notebook 01)
+### Step 1 — Understand the data (Teammate 1, notebook 01)
 
 Goal: know the dataset before modelling (graded: *"What did the data teach you before modelling?"*).
-Read notebook 01: class balance, lie rate per game and per year, lie rate vs `score_delta`, the four quadrants, examples.
-Key facts to remember: ~5 % lies; test 8.8 %; lies peak in 1907; the lie rate is higher when the sender is **stronger** than the receiver (7.1 % vs 4.1 %); receivers believed 691 of 802 annotated lies.
+Write notebook 01: class balance, lie rate per game and per year, lie rate vs `score_delta`, the four quadrants, examples.
+Facts you should find (checked on the clean data): ~5 % lies; test 8.8 %; lies peak in 1907; the lie rate is higher when the sender is **stronger** than the receiver (7.1 % vs 4.1 %); receivers believed 691 of 802 annotated lies.
 
-### Step 2 — Baselines ✅ (notebook 01)
+### Step 2 — Shared evaluation code + baselines (Teammate 4 + Teammate 1)
 
-Goal: the numbers every model must beat.
+Goal: one evaluation file everyone uses, and the numbers every model must beat.
+
+Write `src/evaluate.py` with:
+
+| Helper | Does |
+| --- | --- |
+| `evaluate_scores(y, scores, threshold)` | Lie-F1, Macro-F1, precision, recall, PR-AUC (+ TP/FP/FN/TN) |
+| `tune_threshold(y_val, s_val)` | the threshold with the best Lie-F1 on Validation |
+| `splits(df)` / `get_test(df, unlock=False)` | Train + Validation; Test only when unlocked |
+| `human_baseline(df, fold)` | `receiver_suspects` used as a prediction, annotated rows only |
+| `log_result(model, level, split, metrics, notes)` | appends one row to `results/results.csv` |
+
+The human baseline is only a few lines:
 
 ```python
-from src.evaluate import human_baseline
-human_baseline(df, "Validation")   # Lie-F1 0.082
-human_baseline(df, "Test")         # Lie-F1 0.226 — the paper's ~22.5 %
+from sklearn.metrics import f1_score
+d = df[(df.fold == "Validation") & df.receiver_suspects.notna()]
+f1_score(d.is_lie, d.receiver_suspects.astype(int))   # ≈ 0.08 (Test: ≈ 0.23)
 ```
 
-Always-truth baseline: Lie-F1 = 0. Done when both are logged in `results/results.csv` ✅.
+Always-truth baseline: Lie-F1 = 0. Done when both are logged in `results/results.csv`.
 
-### Step 3 — Level 0 ✅ (Teammate 2, notebook 02)
+### Step 3 — Level 0 (Teammate 2, notebook 02)
 
-Goal: a first working text model.
+Goal: a first working text model. Start with plain sklearn, then move the pieces into `src/features.py` (`make_tfidf`, `make_level_pipeline`) once they work:
+
+```python
+from sklearn.pipeline import make_pipeline
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+
+pipe = make_pipeline(
+    TfidfVectorizer(ngram_range=(1, 3), min_df=5, max_df=0.90, sublinear_tf=True),   # no stop_words!
+    LogisticRegression(class_weight="balanced", C=0.1, max_iter=3000))
+pipe.fit(train.text, train.is_lie)
+s = pipe.predict_proba(val.text)[:, 1]          # scores → threshold → metrics (Step 2 helpers)
+```
+
+The same thing once the helpers exist:
 
 ```python
 from sklearn.linear_model import LogisticRegression
@@ -276,16 +295,15 @@ thr = tune_threshold(val.is_lie, s)
 log_result("L0 tfidf+logreg", 0, "Validation", evaluate_scores(val.is_lie, s, thr))
 ```
 
-### Step 4 — Vocabulary filtering ✅ first version (Teammate 2, notebook 02)
+### Step 4 — Vocabulary filtering (Teammate 2, notebook 02)
 
 Goal: show the model learns *phrasing*, not *geography*.
-Compare `mask_geo=False` vs `mask_geo=True` (and optionally `mask_geography(text, game_terms=True)` for "fleet", "army", "supply center"…). Extract the top-20 lie vs truth n-grams with **Fighting Words** (log-odds with Dirichlet prior) and χ².
-First findings: lie-indicative *solo, five way draw, frankly, selfish, I, I really want*; truth-indicative *?, yeah, are you, do you* and place names.
+Write `mask_geography(text)`: a list of the map's countries, provinces and their 3-letter codes (Ank, Con, Smy, Bud…) replaced by `COUNTRYTOKEN` / `LOCTOKEN`, optionally game terms ("fleet", "army", "supply center", "S", "holding") too — some messages are pure order lists like `Bud S Ser - Rum`. Then compare the model on raw vs masked text. Extract the top-20 lie vs truth n-grams with **Fighting Words** (log-odds with Dirichlet prior) and χ².
 
-### Step 5 — Level 1, finish the style features (Teammate 2) — *this week*
+### Step 5 — Level 1, the style features (Teammate 2) — *this week*
 
 Goal: does style beat vocabulary?
-1. Install `convokit` + `python -m spacy download en_core_web_sm`, then `build_features(load_clean(), politeness=True)` to add ConvoKit **PolitenessStrategies**.
+1. Write `stylometric_features(df)` (A8 table: counts and rates of pronouns, hedges, reassurance… + length and punctuation). Optionally add ConvoKit **PolitenessStrategies** (`pip install convokit`, `python -m spacy download en_core_web_sm`).
 2. Run Level 1 with logistic regression **and** LinearSVC; small grid on `C` (0.01, 0.1, 1).
 3. Optional extra ablation: **style only** (Level 1 tabular features without TF-IDF) — answers "do writing cues alone outperform vocabulary?".
 
@@ -293,9 +311,10 @@ Done when: a Level 1 row per model in `results.csv`, and a short table "words vs
 
 ### Step 6 — Level 2 and 3 with the reference model (Teammate 3) — *this week*
 
-Goal: the context ladder with one model. Already in notebook 03 (logistic regression). Add:
+Goal: the context ladder with one model. Write `context_features` and `game_state_features` (A8, all past-only), run Levels 0 → 3 with logistic regression, then:
 1. **Level 2 with vs without** the suspicion features (`prev_msg_suspected`, `prev_msg_suspected_missing`, `sender_suspected_partner_before`) — required because they come from human annotations.
-2. A **grouped cross-validation** check on Train for the ladder, to show the trend is not validation noise:
+2. A **leakage test** `tests/test_leakage.py`: cut every conversation at a random point, rebuild the features, check that no remaining row changed.
+3. A **grouped cross-validation** check on Train for the ladder, to show the trend is not validation noise:
 
 ```python
 from sklearn.model_selection import GroupKFold, cross_val_score
@@ -306,7 +325,7 @@ for level in range(4):
     print(level, sc.mean().round(3), "±", sc.std().round(3))
 ```
 
-Done when: ladder table on Validation + CV (mean ± std) on Train.
+Done when: ladder table on Validation + CV (mean ± std) on Train, and the leakage test passes.
 
 ### Step 7 — LightGBM + embeddings (Teammate 3) — *this week → 11 Dec*
 
@@ -398,7 +417,7 @@ See Part C.
 
 ## Part D — FAQ and pitfalls
 
-**"My score is much better than everyone's."** Suspect leakage first: did you fit something on all data, use a label-derived feature, or look at Test? Run `python -m tests.test_leakage`.
+**"My score is much better than everyone's."** Suspect leakage first: did you fit something on all data, use a label-derived feature, or look at Test? Run your leakage test (Step 6).
 
 **"Validation says model A beats B by 0.01."** That's noise with 56 lies. Use `GroupKFold` CV on Train, or call it a tie.
 
@@ -410,6 +429,6 @@ See Part C.
 
 **"Can I re-run on Test after a fix?"** No. If you must change something after the Test run, say so explicitly in the report.
 
-**"The notebook can't find `src`."** Run Jupyter from the repo root, or keep the first cell of the notebooks (it adds the root to `sys.path`).
+**"The notebook can't find `src`."** Run Jupyter from the repo root, or start each notebook with `import sys; sys.path.insert(0, "..")`.
 
 **"Where do I put new results?"** Always `log_result(...)` → `results/results.csv`. Slides only use numbers from there.
