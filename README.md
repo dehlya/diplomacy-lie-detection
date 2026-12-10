@@ -8,7 +8,7 @@
 > **New to the project?** Start with [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md): every concept explained in plain words, then the project step by step (setup → baselines → levels 0–3 → test run → error analysis → presentation) with the grading checklist.
 
 > [!NOTE]
-> **Status (4 Dec 2026):** data import and cleaning done — `src/extract.py` builds `data/processed/diplomacy_clean.csv` and all checks pass. **Everything else is to build** (features, `src/evaluate.py`, leakage tests, notebooks, models): see the step-by-step in [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) and the [Implementation notes](#implementation-notes-read-this).
+> **Status (10 Dec 2026):** data import and cleaning ✅ · data exploration ✅ (`notebooks/01_eda.ipynb`, findings in [`EDA_FINDINGS.md`](EDA_FINDINGS.md)). **Next:** evaluation code, baselines, models. What is left to do: [`CHECKLIST.md`](CHECKLIST.md).
 
 ---
 

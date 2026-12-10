@@ -1,0 +1,131 @@
+# Project checklist
+
+Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each step are in [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) (Part B); what we learned from the data is in [`EDA_FINDINGS.md`](EDA_FINDINGS.md).
+
+> **Where we are (10 Dec):** data ✅ and exploration ✅. **No model yet.** Lab tomorrow (11 Dec) is planned for error analysis and slides, and the presentation is on **18 Dec** → we have **8 days** for steps 2–8. Priority order: baselines → Level 0–3 with logistic regression → one stronger model → Test run → error analysis → slides. The transformer is a bonus, not a must.
+
+## Timeline
+
+| Date | Goal |
+| --- | --- |
+| **10–11 Dec** | evaluation code, baselines, word analysis, Level 0 and Level 1 |
+| **12–13 Dec** | Level 2 and 3, leakage test, LightGBM |
+| **14 Dec** | freeze choices, **single Test run** |
+| **15–16 Dec** | error analysis, figures for slides |
+| **17 Dec** | slides done, notebooks re-run top to bottom, rehearsal |
+| **18 Dec** | **presentation** + peer review |
+
+---
+
+## 0. Setup and data ✅
+
+- [x] Repo on GitHub, structure, README, guide
+- [x] `src/extract.py`: download → one row per message → checks → `diplomacy_clean.csv`
+- [x] One line per message (line breaks → ` | `, `n_lines`), CSV readable in Excel
+- [x] Duplicate label columns removed (`speaker_intention`, `receiver_perception`)
+- [x] Missing values checked (only receiver annotations 8.7 % and `reply_to` of first messages)
+- [ ] Every teammate can run `python -m src.extract` on their own machine
+
+## 1. Data exploration ✅ — `notebooks/01_eda.ipynb`
+
+- [x] Every column on its own (Part A)
+- [x] Truth vs lie, one condition at a time (Part B)
+- [x] Truth vs lie, two conditions at once (Part C)
+- [x] Figures saved in `results/figures/`
+- [x] Findings written down → [`EDA_FINDINGS.md`](EDA_FINDINGS.md)
+- [ ] Pick the 3–4 EDA figures for the slides
+
+## 2. Evaluation code and baselines — `src/evaluate.py`
+
+- [ ] `evaluate_scores(y, scores, threshold)` → Lie-F1, Macro-F1, precision, recall, PR-AUC, TP/FP/FN/TN
+- [ ] `tune_threshold(y_val, s_val)` → best Lie-F1 threshold on **Validation**
+- [ ] `splits(df)` → Train, Validation; `get_test(df, unlock=False)` refuses until the end
+- [ ] `log_result(...)` → appends one row to `results/results.csv`
+- [ ] Baseline "always truth" logged (Lie-F1 = 0)
+- [ ] **Human baseline** logged on Validation and Test, annotated messages only (≈ 0.08 / ≈ 0.23)
+
+## 3. Word analysis — `notebooks/02_words.ipynb`
+
+- [ ] Tokenizer keeps `I`, `?`, `!` (`token_pattern=r"(?u)\b\w+\b|[?!]"`), **no stopword removal**
+- [ ] Table: % of lies vs % of truths containing each word (Train only, words in ≥ 10 lies)
+- [ ] Fighting Words z-scores → top 20 lie words / top 20 truth words
+- [ ] χ² as a second check
+- [ ] Geography masking (`mask_geography`: countries, provinces, 3-letter codes like `Ank`, `Con`) → compare raw vs masked
+- [ ] 2–3 real example messages per top word (for slides)
+
+## 4. Level 0 — words only
+
+- [ ] TF-IDF (1–3 grams, `min_df=5`, `max_df=0.9`) + logistic regression (`class_weight="balanced"`) in a `Pipeline`
+- [ ] Raw text vs masked text
+- [ ] Small grid on `C` (0.01, 0.1, 1) — chosen on Validation
+- [ ] Logged in `results.csv`
+
+## 5. Level 1 — + style
+
+- [ ] `stylometric_features`: length, `n_lines`, `?`, `!`, emojis, capitals, pronoun rates (I / we / you), reassurance, hedges, modals, negation…
+- [ ] Rates = count ÷ number of words
+- [ ] Compare: words only / style only / both
+- [ ] (optional) ConvoKit politeness
+- [ ] Logged
+
+## 6. Levels 2 and 3 — + context, + game state
+
+- [ ] `context_features` (past only, `shift(1)`): previous message text, same speaker twice, length/style compared with the sender's own previous messages in this conversation
+- [ ] Level 2 **with and without** the receiver-suspicion features of the previous message
+- [ ] `game_state_features`: `score_delta`, `game_score`, `year`, `season`, position, conversation size so far
+- [ ] Interaction features (EDA Part C): `score_delta × late game`, `score_delta × length`
+- [ ] Handle the game 5 quirk (scores = 0 after Fall 1909)
+- [ ] **Leakage test** `tests/test_leakage.py`: cut conversations, rebuild features, nothing changes
+- [ ] No IDs / countries in features (`NEVER_FEATURES`)
+- [ ] Ladder Level 0 → 3 on Validation + **GroupKFold by game** on Train (mean ± std)
+- [ ] Logged
+
+## 7. Stronger model
+
+- [ ] LightGBM on the Level 3 features (+ TF-IDF or MiniLM embeddings), `is_unbalance=True`
+- [ ] Few settings, chosen on Validation
+- [ ] SHAP: which features push towards "lie"
+- [ ] (bonus) transformer DeBERTa/RoBERTa on Colab: single message vs previous + message
+
+## 8. Final evaluation — once
+
+- [ ] Choices frozen (models, features, thresholds) and written in `results/final_config.md`
+- [ ] `get_test(df, unlock=True)` — **one run**, all models + human baseline on the same messages
+- [ ] Final table: Level 0 → 3, best model, humans — Lie-F1, precision, recall, PR-AUC
+- [ ] Note in the report: Test has 8.8 % lies (game 4) → threshold from Validation is conservative
+
+## 9. Error analysis
+
+- [ ] Confusion matrix of the best model on Test
+- [ ] Model vs humans by quadrant: % of **Deceived** lies the model catches; does it also accuse the **Cassandra** truths?
+- [ ] Errors by year, power gap, message length, game
+- [ ] 5–10 real missed lies and false alarms, with the previous message; pick 2–3 for slides
+
+## 10. Slides and presentation (18 Dec)
+
+The 6 questions to answer:
+
+- [ ] What do we predict and why does it matter?
+- [ ] What did the data teach us before modelling? (EDA)
+- [ ] Which models, and how did we compare them fairly? (folds by game, Validation for choices, Test once, no leakage)
+- [ ] What does a simple baseline get? (always-truth, humans, Level 0)
+- [ ] Where and why does the best model fail?
+- [ ] What are the limits? (12 games, 56 validation lies, Test lie rate shift, self-reported labels)
+
+Grading checks:
+
+- [ ] Problem framing and data understanding (20)
+- [ ] Method: splits, baseline, no leakage, fair comparison (**30**)
+- [ ] Results and error analysis (25)
+- [ ] Every teammate can explain every choice (15)
+- [ ] Notebooks *Restart & Run All* and give exactly the numbers on the slides (10)
+- [ ] Rehearsal with timing
+
+## 11. Peer review (30 % of the grade)
+
+- [ ] Summary of the other group's project (10)
+- [ ] Strengths (20)
+- [ ] Method concerns: splits, leakage, metrics, baseline (30)
+- [ ] A question / next step (25)
+- [ ] Respectful tone (15)
+- [ ] Ask good questions during other presentations (+0.25 each, max +0.5)
