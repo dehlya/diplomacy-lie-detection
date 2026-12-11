@@ -2,7 +2,7 @@
 
 Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each step are in [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) (Part B); what we learned from the data is in [`EDA_FINDINGS.md`](EDA_FINDINGS.md).
 
-> **Where we are (11 Dec):** data ✅, exploration ✅, evaluation code + baselines ✅. **No model yet.** Lab tomorrow (11 Dec) is planned for error analysis and slides, and the presentation is on **18 Dec** → we have **8 days** for steps 2–8. Priority order: baselines → Level 0–3 with logistic regression → one stronger model → Test run → error analysis → slides. The transformer is a bonus, not a must.
+> **Where we are (11 Dec):** data ✅, exploration ✅, evaluation code + baselines ✅, word analysis + Level 0 ✅ (Lie-F1 0.137 on Validation vs humans 0.082). The presentation is on **18 Dec** → 7 days left for steps 5–10. Priority order: baselines → Level 0–3 with logistic regression → one stronger model → Test run → error analysis → slides. The transformer is a bonus, not a must.
 
 ## Timeline
 
@@ -45,21 +45,22 @@ Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each st
 - [x] Baselines "always truth" (0), "always lie" (0.076 Val / 0.161 Test), random (0.04 / 0.06) logged — `notebooks/02_baselines.ipynb`
 - [x] **Human baseline** logged on Validation and Test, annotated messages only (**0.082 / 0.226**)
 
-## 3. Word analysis — `notebooks/02_words.ipynb`
+## 3. Word analysis ✅ — `notebooks/03_words_and_level0.ipynb`
 
-- [ ] Tokenizer keeps `I`, `?`, `!` (`token_pattern=r"(?u)\b\w+\b|[?!]"`), **no stopword removal**
-- [ ] Table: % of lies vs % of truths containing each word (Train only, words in ≥ 10 lies)
-- [ ] Fighting Words z-scores → top 20 lie words / top 20 truth words
-- [ ] χ² as a second check
-- [ ] Geography masking (`mask_geography`: countries, provinces, 3-letter codes like `Ank`, `Con`) → compare raw vs masked
-- [ ] 2–3 real example messages per top word (for slides)
+- [x] Tokenizer keeps `I`, `?`, `!`, emojis (`TOKEN_PATTERN` in `src/features.py`), **no stopword removal**
+- [x] Table: % of lies vs % of truths containing each word (Train only, words in ≥ 10 lies) — all inflated ×1.4 by length
+- [x] Fighting Words z-scores → top 20 lie words / top 20 truth words
+- [x] **Robustness: number of different players per word** → 21 of the top-30 lie words come from 1–2 players; robust lists (≥ 5 players)
+- [x] χ² as a second check
+- [x] Geography masking (`mask_geography`: countries, provinces, 3-letter codes, checked on real messages) → raw vs masked
+- [x] Real example messages per top word
 
-## 4. Level 0 — words only
+## 4. Level 0 — words only ✅
 
-- [ ] TF-IDF (1–3 grams, `min_df=5`, `max_df=0.9`) + logistic regression (`class_weight="balanced"`) in a `Pipeline`
-- [ ] Raw text vs masked text
-- [ ] Small grid on `C` (0.01, 0.1, 1) — chosen on Validation
-- [ ] Logged in `results.csv`
+- [x] TF-IDF (1–3 grams, `min_df=5`, `max_df=0.9`) + logistic regression (`class_weight="balanced"`) in a `Pipeline`
+- [x] Raw vs geo-masked vs geo+game-masked text
+- [x] Grid on `C` (0.01, 0.1, 1) — chosen on **GroupKFold CV on Train**; threshold from out-of-fold Train scores → honest Validation scores
+- [x] Logged in `results.csv` — chosen: geo+game masked, C = 0.01 → **Lie-F1 0.137** on Validation (humans 0.082), PR-AUC 0.086
 
 ## 5. Level 1 — + style
 
