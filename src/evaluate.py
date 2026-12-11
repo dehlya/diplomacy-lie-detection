@@ -70,6 +70,26 @@ def tune_threshold(y_val, s_val) -> float:
     return float(s_sorted[best])
 
 
+def cv_scores(pipe, train: pd.DataFrame, n_splits: int = 3):
+    """Out-of-fold scores on Train with folds grouped by game (no game in both parts of a split).
+
+    Returns (oof_scores, per_fold_pr_auc). Uses:
+      - per-fold PR-AUC (mean ± std) → compare settings on 9 games instead of 1 (Validation = 56 lies only);
+      - tune_threshold(train.is_lie, oof_scores) → a threshold chosen without touching Validation,
+        so the Validation Lie-F1 we report is honest.
+    """
+    from sklearn.base import clone
+    from sklearn.model_selection import GroupKFold
+
+    oof = np.zeros(len(train))
+    aucs = []
+    for tr_idx, te_idx in GroupKFold(n_splits=n_splits).split(train, train.is_lie, groups=train.game_id):
+        m = clone(pipe).fit(train.iloc[tr_idx], train.is_lie.iloc[tr_idx])
+        oof[te_idx] = m.predict_proba(train.iloc[te_idx])[:, 1]
+        aucs.append(average_precision_score(train.is_lie.iloc[te_idx], oof[te_idx]))
+    return oof, np.array(aucs)
+
+
 # ---------------------------------------------------------------- splits
 def splits(df: pd.DataFrame):
     """(train, validation). Test is not returned: use get_test() once, at the very end."""
@@ -116,12 +136,13 @@ def log_result(model: str, level, split: str, metrics: dict, notes: str = "", pa
     row.update(timestamp=datetime.now().isoformat(timespec="seconds"), model=model, level=level, split=split, notes=notes)
     path.parent.mkdir(parents=True, exist_ok=True)
     out = pd.DataFrame([row], columns=RESULT_COLS)
-    out.to_csv(path, mode="a", header=not path.exists(), index=False)
+    new = not path.exists()
+    out.to_csv(path, mode="a", header=new, index=False, encoding="utf-8-sig" if new else "utf-8")   # BOM once → Excel-friendly
     return out
 
 
 def load_results(path: Path = RESULTS_CSV) -> pd.DataFrame:
-    return pd.read_csv(path) if path.exists() else pd.DataFrame(columns=RESULT_COLS)
+    return pd.read_csv(path, encoding="utf-8-sig") if path.exists() else pd.DataFrame(columns=RESULT_COLS)
 
 
 def summary_table(split: str | None = None, path: Path = RESULTS_CSV) -> pd.DataFrame:
