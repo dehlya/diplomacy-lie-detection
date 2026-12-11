@@ -120,6 +120,92 @@ def make_level0(model, text_col: str = "text_masked", **tfidf_overrides) -> Pipe
     return Pipeline([("features", features), ("model", model)])
 
 
+# ---------------------------------------------------------------- Level 1: style (stylometry)
+# Word lists (lowercase). Multi-word entries are matched as phrases. Apostrophes are normalised (’ → ').
+LEXICONS = {
+    "first_sing":  ["i", "me", "my", "mine", "myself", "i'm", "im", "i'll", "i've", "i'd"],
+    "first_plur":  ["we", "us", "our", "ours", "ourselves", "we're", "we'll", "we've", "let's", "lets"],
+    "second":      ["you", "your", "yours", "yourself", "you're", "you'll", "you've", "u", "ur"],
+    "third":       ["he", "she", "him", "her", "his", "hers", "they", "them", "their", "theirs", "they're"],
+    "reassure":    ["honestly", "honest", "promise", "promised", "trust", "truly", "swear", "sincerely", "frankly",
+                    "genuinely", "believe me", "really", "definitely", "absolutely", "certainly", "seriously"],
+    "hedge":       ["maybe", "perhaps", "probably", "possibly", "might", "think", "guess", "seems", "likely",
+                    "unsure", "not sure", "sort of", "kind of", "kinda", "i suppose"],
+    "modal":       ["would", "could", "should", "can", "will", "may", "must", "shall"],
+    "negation":    ["not", "no", "never", "nothing", "none", "nobody", "neither", "nor", "don't", "dont", "can't", "cant",
+                    "won't", "wont", "isn't", "aren't", "wasn't", "weren't", "didn't", "doesn't", "wouldn't",
+                    "couldn't", "shouldn't", "haven't", "hasn't", "hadn't", "ain't"],
+    "future":      ["will", "going to", "gonna", "plan", "planning", "next", "soon", "later", "tomorrow", "future"],
+    "apology":     ["sorry", "apologize", "apologise", "apologies", "my bad", "regret"],
+    "gratitude":   ["thanks", "thank", "thx", "ty", "appreciate", "appreciated", "grateful"],
+    "alliance":    ["ally", "allies", "alliance", "together", "team", "partner", "partners", "friend", "friends",
+                    "deal", "agreement", "cooperate", "cooperation", "working with"],
+    "threat":      ["attack", "attacking", "stab", "stabbed", "betray", "betrayed", "backstab", "kill", "destroy",
+                    "war", "against", "hostile", "enemy", "punish"],
+    "agreement":   ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "agreed", "agree", "sounds good", "deal", "alright"],
+}
+_WORD = re.compile(r"[a-z0-9']+")
+_LEX_RE = {name: re.compile(r"(?<![a-z0-9'])(?:" + "|".join(re.escape(w) for w in sorted(ws, key=len, reverse=True))
+                            + r")(?![a-z0-9'])") for name, ws in LEXICONS.items()}
+_RE_EMOJI = re.compile(f"[{EMOJI}]")
+
+STYLE_FEATURES = (["log_words", "log_chars", "n_lines", "n_sentences", "avg_word_len", "words_per_sentence",
+                   "n_question", "n_exclam", "has_question", "n_ellipsis", "n_emoji", "caps_ratio", "allcaps_words",
+                   "loc_rate", "country_rate"]
+                  + [f"{k}_rate" for k in LEXICONS])
+
+
+def stylometric_features(df):
+    """One row of style features per message (Level 1). Computed from the message alone → no leakage.
+
+    Counts of lexicon words are divided by the number of words (rates), so long messages don't dominate.
+    """
+    import numpy as np
+    import pandas as pd
+
+    rows = []
+    for raw, masked, n_lines in zip(df["text"], df["text_masked"], df["n_lines"]):
+        t = raw.replace("’", "'").replace("‘", "'")
+        low = t.lower()
+        words = _WORD.findall(low)
+        n = max(len(words), 1)
+        letters = [c for c in t if c.isalpha()]
+        sentences = max(len(re.findall(r"[.!?]+(?:\s|$)", t)), 1)
+        r = {
+            "log_words": np.log1p(len(words)), "log_chars": np.log1p(len(t)), "n_lines": n_lines,
+            "n_sentences": sentences, "avg_word_len": np.mean([len(w) for w in words]) if words else 0.0,
+            "words_per_sentence": len(words) / sentences,
+            "n_question": t.count("?"), "n_exclam": t.count("!"), "has_question": int("?" in t),
+            "n_ellipsis": len(re.findall(r"\.\.\.|…", t)), "n_emoji": len(_RE_EMOJI.findall(t)),
+            "caps_ratio": sum(c.isupper() for c in letters) / max(len(letters), 1),
+            "allcaps_words": sum(1 for w in re.findall(r"\b[A-Z]{2,}\b", t) if w not in ("I", "OK")),
+            "loc_rate": masked.count("LOCTOKEN") / n, "country_rate": masked.count("COUNTRYTOKEN") / n,
+        }
+        for k, rx in _LEX_RE.items():
+            r[f"{k}_rate"] = len(rx.findall(low)) / n
+        rows.append(r)
+    return pd.DataFrame(rows, index=df.index)[STYLE_FEATURES]
+
+
+def add_style_columns(df):
+    """Adds the STYLE_FEATURES columns (needs text_masked → call add_text_columns first)."""
+    st = stylometric_features(df)
+    return df.join(st.drop(columns=[c for c in st.columns if c in df.columns]))   # n_lines already exists
+
+
+def make_level1(model, text_col: str = "text_masked_game", use_words: bool = True, use_style: bool = True,
+                style_cols=None, **tfidf_overrides) -> Pipeline:
+    """Level 1 = words (TF-IDF) + style features (standardised). use_words=False → style only."""
+    from sklearn.preprocessing import StandardScaler
+
+    parts = []
+    if use_words:
+        parts.append(("words", make_tfidf(**tfidf_overrides), text_col))
+    if use_style:
+        parts.append(("style", StandardScaler(), list(style_cols or STYLE_FEATURES)))
+    return Pipeline([("features", ColumnTransformer(parts)), ("model", model)])
+
+
 # columns that must never be model inputs (identity of players / countries, labels, human annotations)
 NEVER_FEATURES = ["id", "speaker", "receiver", "speaker_country", "receiver_country", "game_id", "conversation_id",
                   "is_lie", "receiver_suspects", "deception_quadrant", "fold", "reply_to"]

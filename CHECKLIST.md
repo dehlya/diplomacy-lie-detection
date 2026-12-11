@@ -62,13 +62,15 @@ Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each st
 - [x] Grid on `C` (0.01, 0.1, 1) — chosen on **GroupKFold CV on Train**; threshold from out-of-fold Train scores → honest Validation scores
 - [x] Logged in `results.csv` — chosen: geo+game masked, C = 0.01 → **Lie-F1 0.137** on Validation (humans 0.082), PR-AUC 0.086
 
-## 5. Level 1 — + style
+## 5. Level 1 — + style ✅ — `notebooks/04_level1_style.ipynb`
 
-- [ ] `stylometric_features`: length, `n_lines`, `?`, `!`, emojis, capitals, pronoun rates (I / we / you), reassurance, hedges, modals, negation…
-- [ ] Rates = count ÷ number of words
-- [ ] Compare: words only / style only / both
-- [ ] (optional) ConvoKit politeness
-- [ ] Logged
+- [x] `stylometric_features` (29): length, `n_lines`, `?`, `!`, emojis, capitals, place/country rates, word-family rates (I / we / you, reassurance, hedges, modals, negation…)
+- [x] Rates = count ÷ number of words
+- [x] Lies vs truths per feature (Cohen's d + bootstrap interval + direction in each of the 9 games)
+- [x] Compare: words only / length only / word lists only / structure only / style only / words + style / words + length
+- [x] Hand-written word lists tested: they add **nothing** (lists 0.055 = no lists 0.054 CV PR-AUC)
+- [x] Logged — chosen: **words + length**, C = 0.1 → CV PR-AUC 0.070 (= Level 0), Validation PR-AUC 0.098, Lie-F1 0.136
+- [ ] (optional, skipped) ConvoKit politeness
 
 ## 6. Levels 2 and 3 — + context, + game state
 
