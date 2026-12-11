@@ -2,7 +2,7 @@
 
 Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each step are in [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) (Part B); what we learned from the data is in [`EDA_FINDINGS.md`](EDA_FINDINGS.md).
 
-> **Where we are (10 Dec):** data ✅ and exploration ✅. **No model yet.** Lab tomorrow (11 Dec) is planned for error analysis and slides, and the presentation is on **18 Dec** → we have **8 days** for steps 2–8. Priority order: baselines → Level 0–3 with logistic regression → one stronger model → Test run → error analysis → slides. The transformer is a bonus, not a must.
+> **Where we are (11 Dec):** data ✅, exploration ✅, evaluation code + baselines ✅. **No model yet.** Lab tomorrow (11 Dec) is planned for error analysis and slides, and the presentation is on **18 Dec** → we have **8 days** for steps 2–8. Priority order: baselines → Level 0–3 with logistic regression → one stronger model → Test run → error analysis → slides. The transformer is a bonus, not a must.
 
 ## Timeline
 
@@ -35,14 +35,15 @@ Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each st
 - [x] Findings written down → [`EDA_FINDINGS.md`](EDA_FINDINGS.md)
 - [ ] Pick the 3–4 EDA figures for the slides
 
-## 2. Evaluation code and baselines — `src/evaluate.py`
+## 2. Evaluation code and baselines ✅ — `src/evaluate.py`
 
-- [ ] `evaluate_scores(y, scores, threshold)` → Lie-F1, Macro-F1, precision, recall, PR-AUC, TP/FP/FN/TN
-- [ ] `tune_threshold(y_val, s_val)` → best Lie-F1 threshold on **Validation**
-- [ ] `splits(df)` → Train, Validation; `get_test(df, unlock=False)` refuses until the end
-- [ ] `log_result(...)` → appends one row to `results/results.csv`
-- [ ] Baseline "always truth" logged (Lie-F1 = 0)
-- [ ] **Human baseline** logged on Validation and Test, annotated messages only (≈ 0.08 / ≈ 0.23)
+- [x] `evaluate_scores(y, scores, threshold)` → Lie-F1, Macro-F1, precision, recall, PR-AUC, TP/FP/FN/TN
+- [x] `tune_threshold(y_val, s_val)` → best Lie-F1 threshold on **Validation** (checked against brute force)
+- [x] `splits(df)` → Train, Validation; `get_test(df, unlock=False)` refuses until the end
+- [x] `log_result(...)` → appends one row to `results/results.csv`; `summary_table()`
+- [x] Tests: `python -m tests.test_evaluate` (7 × OK)
+- [x] Baselines "always truth" (0), "always lie" (0.076 Val / 0.161 Test), random (0.04 / 0.06) logged — `notebooks/02_baselines.ipynb`
+- [x] **Human baseline** logged on Validation and Test, annotated messages only (**0.082 / 0.226**)
 
 ## 3. Word analysis — `notebooks/02_words.ipynb`
 
