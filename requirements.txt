@@ -1,23 +1,5 @@
-# core (needed for src/, tests and notebooks 01-03)
 pandas>=2.0
 numpy>=1.26
 scikit-learn>=1.4
-scipy>=1.11
 matplotlib>=3.8
-seaborn>=0.13
 jupyter
-nbformat
-nbclient
-pytest
-
-# Level 1 politeness (optional) — also run: python -m spacy download en_core_web_sm
-convokit
-
-# Levels 2-3 GBDT + embeddings + explanations (notebook 03)
-lightgbm
-sentence-transformers
-shap
-
-# Transformer fine-tuning (notebook 04, GPU / Colab recommended)
-transformers
-torch
