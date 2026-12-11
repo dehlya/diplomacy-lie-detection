@@ -80,8 +80,11 @@ Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each st
 - [x] No IDs / countries in features (`NEVER_FEATURES`, tested)
 - [x] Ladder Level 0 → 2 on Validation + GroupKFold by game on Train (mean ± std) + **fold-by-fold paired comparison**
 - [x] Logged — Level 2: Validation PR-AUC **0.135**, Lie-F1 **0.164** (CV 0.072) · + annotations: PR-AUC **0.173**, Lie-F1 **0.200** (CV 0.081); helps in 4 of 5 game groups
+- [x] Extra comparisons: Level 0 one change at a time (tokenizer = no difference in CV; removing stopwords hurts; Naive Bayes < random) · Level 2 feature families (position matters most, turn-taking useless)
+- [x] Every notebook ends with an "In one picture" chart + plain explanation
+- [x] `06_roc_auc_curves.ipynb`: ROC-AUC 0.69 → 0.73 on Validation; per game group Level 2 is best (0.645 vs 0.612), wins in 7 of 9 Train games — pooled CV curve is misleading (score scales differ between folds)
 
-## 6b. Level 3 — + game state
+## 6b. Level 3 — + game state — `notebooks/07_level3_game_state.ipynb`
 
 - [ ] `game_state_features`: `score_delta`, `game_score`, `year`, `season`, position, conversation size so far
 - [ ] Interaction features (EDA Part C): `score_delta × late game`, `score_delta × length`

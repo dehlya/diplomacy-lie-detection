@@ -86,11 +86,12 @@ diplomacy-lie-detection/
 ├── notebooks/
 │   ├── 01_eda.ipynb             # ✅ data visualisation (36 figures → results/figures/)
 │   ├── 02_baselines.ipynb       # ✅ evaluation code demo + baselines (always truth/lie, random, humans)
-│   ├── 03_words_and_level0.ipynb # ✅ word analysis (Fighting Words, robustness, chi2) + Level 0 model
+│   ├── 03_words_and_level0.ipynb # ✅ word analysis (Fighting Words, robustness, chi2) + Level 0 model + one-change-at-a-time TF-IDF comparisons
 │   ├── 04_level1_style.ipynb    # ✅ Level 1: style features, with/without word lists, words + length
-│   ├── 05_level2_context.ipynb  # ✅ Level 2: context features, with/without annotations, ladder L0→L2
-│   ├── 06_level3_game_state.ipynb           # TO BUILD
-│   └── 07_test_run_and_error_analysis.ipynb     # TO BUILD
+│   ├── 05_level2_context.ipynb  # ✅ Level 2: context features, with/without annotations, feature-family ablation, ladder L0→L2
+│   ├── 06_roc_auc_curves.ipynb  # ✅ ROC / PR curves and AUC per level (Validation + per game group)
+│   ├── 07_level3_game_state.ipynb           # TO BUILD
+│   └── 08_test_run_and_error_analysis.ipynb     # TO BUILD
 ├── src/
 │   ├── extract.py             # ✅ raw data -> clean CSV with fold splits
 │   ├── evaluate.py            # ✅ shared metrics, threshold tuning, splits + Test lock, baselines, results log
