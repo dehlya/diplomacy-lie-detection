@@ -8,7 +8,7 @@
 > **New to the project?** Start with [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md): every concept explained in plain words, then the project step by step (setup → baselines → levels 0–3 → test run → error analysis → presentation) with the grading checklist.
 
 > [!NOTE]
-> **Status (10 Dec 2026):** data import and cleaning ✅ · data exploration ✅ (`notebooks/01_eda.ipynb`, findings in [`EDA_FINDINGS.md`](EDA_FINDINGS.md)) · evaluation code + baselines ✅ (`src/evaluate.py`, `notebooks/02_baselines.ipynb`; Lie-F1 to beat: **0.082** Validation / **0.226** Test, humans). word analysis + Level 0 ✅ (`notebooks/03_words_and_level0.ipynb`: Lie-F1 **0.137** on Validation). **Next:** Level 1 (style features). What is left to do: [`CHECKLIST.md`](CHECKLIST.md).
+> **Status (10 Dec 2026):** data import and cleaning ✅ · data exploration ✅ (`notebooks/01_eda.ipynb`, findings in [`EDA_FINDINGS.md`](EDA_FINDINGS.md)) · evaluation code + baselines ✅ (`src/evaluate.py`, `notebooks/02_baselines.ipynb`; Lie-F1 to beat: **0.082** Validation / **0.226** Test, humans). word analysis + Level 0 ✅ (`notebooks/03_words_and_level0.ipynb`: Lie-F1 **0.137** on Validation). Level 1 ✅ (`notebooks/04_level1_style.ipynb`: style adds little beyond words except length; words + length PR-AUC **0.098**). **Next:** Level 2 (context). What is left to do: [`CHECKLIST.md`](CHECKLIST.md).
 
 ---
 
@@ -87,13 +87,14 @@ diplomacy-lie-detection/
 │   ├── 01_eda.ipynb             # ✅ data visualisation (36 figures → results/figures/)
 │   ├── 02_baselines.ipynb       # ✅ evaluation code demo + baselines (always truth/lie, random, humans)
 │   ├── 03_words_and_level0.ipynb # ✅ word analysis (Fighting Words, robustness, chi2) + Level 0 model
-│   ├── 04_context_features_and_level2_3.ipynb   # TO BUILD
-│   └── 05_test_run_and_error_analysis.ipynb     # TO BUILD
+│   ├── 04_level1_style.ipynb    # ✅ Level 1: style features, with/without word lists, words + length
+│   ├── 05_context_and_level2_3.ipynb        # TO BUILD
+│   └── 06_test_run_and_error_analysis.ipynb     # TO BUILD
 ├── src/
 │   ├── extract.py             # ✅ raw data -> clean CSV with fold splits
 │   ├── evaluate.py            # ✅ shared metrics, threshold tuning, splits + Test lock, baselines, results log
 │   ├── plotstyle.py           # ✅ shared chart colours and style
-│   └── features.py            # ✅ tokenizer, geography masking, TF-IDF, Level 0 · Levels 1-3 TO BUILD
+│   └── features.py            # ✅ tokenizer, geography masking, TF-IDF, Level 0, Level 1 style · Levels 2-3 TO BUILD
 ├── tests/
 │   ├── test_evaluate.py       # ✅ python -m tests.test_evaluate
 │   └── test_leakage.py        # TO BUILD: causality + fold + ID checks

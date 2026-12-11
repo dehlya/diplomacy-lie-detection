@@ -2,7 +2,7 @@
 
 Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each step are in [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) (Part B); what we learned from the data is in [`EDA_FINDINGS.md`](EDA_FINDINGS.md).
 
-> **Where we are (11 Dec):** data ✅, exploration ✅, evaluation code + baselines ✅, word analysis + Level 0 ✅ (Lie-F1 0.137 on Validation vs humans 0.082). The presentation is on **18 Dec** → 7 days left for steps 5–10. Priority order: baselines → Level 0–3 with logistic regression → one stronger model → Test run → error analysis → slides. The transformer is a bonus, not a must.
+> **Where we are (11 Dec):** data ✅, exploration ✅, evaluation code + baselines ✅, word analysis + Level 0 ✅ (Lie-F1 0.137 on Validation vs humans 0.082), Level 1 ✅ (style ≈ length; words + length chosen). The presentation is on **18 Dec** → 7 days left for steps 5–10. Priority order: baselines → Level 0–3 with logistic regression → one stronger model → Test run → error analysis → slides. The transformer is a bonus, not a must.
 
 ## Timeline
 
