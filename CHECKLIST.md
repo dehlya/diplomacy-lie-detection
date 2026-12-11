@@ -2,7 +2,7 @@
 
 Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each step are in [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) (Part B); what we learned from the data is in [`EDA_FINDINGS.md`](EDA_FINDINGS.md).
 
-> **Where we are (11 Dec):** data ✅, exploration ✅, evaluation code + baselines ✅, word analysis + Level 0 ✅ (Lie-F1 0.137 on Validation vs humans 0.082), Level 1 ✅ (style ≈ length; words + length chosen). The presentation is on **18 Dec** → 7 days left for steps 5–10. Priority order: baselines → Level 0–3 with logistic regression → one stronger model → Test run → error analysis → slides. The transformer is a bonus, not a must.
+> **Where we are (11 Dec):** data ✅, exploration ✅, evaluation code + baselines ✅, word analysis + Level 0 ✅ (Lie-F1 0.137 on Validation vs humans 0.082), Level 1 ✅ (style ≈ length; words + length chosen), Level 2 ✅ (context: Validation Lie-F1 0.164, 0.200 with annotations). The presentation is on **18 Dec** → 7 days left for steps 5–10. Priority order: baselines → Level 0–3 with logistic regression → one stronger model → Test run → error analysis → slides. The transformer is a bonus, not a must.
 
 ## Timeline
 
@@ -72,16 +72,22 @@ Tick a box (`- [x]`) when it's done **and pushed**. Details and code for each st
 - [x] Logged — chosen: **words + length**, C = 0.1 → CV PR-AUC 0.070 (= Level 0), Validation PR-AUC 0.098, Lie-F1 0.136
 - [ ] (optional, skipped) ConvoKit politeness
 
-## 6. Levels 2 and 3 — + context, + game state
+## 6a. Level 2 — + context ✅ — `notebooks/05_level2_context.ipynb`
 
-- [ ] `context_features` (past only, `shift(1)`): previous message text, same speaker twice, length/style compared with the sender's own previous messages in this conversation
-- [ ] Level 2 **with and without** the receiver-suspicion features of the previous message
+- [x] `context_features` (past only): partner's last message (text, length, question), position in chat, double-texting, time gap, **shifts vs the sender's own habits** (length, "I", questions, in the chat and in the game)
+- [x] Level 2 **with and without** the receiver-annotation features of earlier messages
+- [x] **Leakage test** `tests/test_leakage.py`: cut every game at random moments, rebuild features, nothing changes (and a deliberately leaky feature is caught) — `python -m tests.test_leakage`
+- [x] No IDs / countries in features (`NEVER_FEATURES`, tested)
+- [x] Ladder Level 0 → 2 on Validation + GroupKFold by game on Train (mean ± std) + **fold-by-fold paired comparison**
+- [x] Logged — Level 2: Validation PR-AUC **0.135**, Lie-F1 **0.164** (CV 0.072) · + annotations: PR-AUC **0.173**, Lie-F1 **0.200** (CV 0.081); helps in 4 of 5 game groups
+
+## 6b. Level 3 — + game state
+
 - [ ] `game_state_features`: `score_delta`, `game_score`, `year`, `season`, position, conversation size so far
 - [ ] Interaction features (EDA Part C): `score_delta × late game`, `score_delta × length`
 - [ ] Handle the game 5 quirk (scores = 0 after Fall 1909)
-- [ ] **Leakage test** `tests/test_leakage.py`: cut conversations, rebuild features, nothing changes
-- [ ] No IDs / countries in features (`NEVER_FEATURES`)
-- [ ] Ladder Level 0 → 3 on Validation + **GroupKFold by game** on Train (mean ± std)
+- [ ] Extend the leakage test to the game-state features
+- [ ] Full ladder Level 0 → 3 on Validation + GroupKFold by game on Train
 - [ ] Logged
 
 ## 7. Stronger model

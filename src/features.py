@@ -206,6 +206,111 @@ def make_level1(model, text_col: str = "text_masked_game", use_words: bool = Tru
     return Pipeline([("features", ColumnTransformer(parts)), ("model", model)])
 
 
+# ---------------------------------------------------------------- Level 2: context (past messages only)
+CONTEXT_FEATURES = [
+    "is_first_msg",            # first message of the conversation
+    "prev_same_speaker",       # the sender also wrote the previous message (double-texting)
+    "own_run",                 # how many own messages in a row right before this one
+    "log_gap_abs",             # log(1 + messages sent in the whole game since the previous message of this chat)
+    "log_conv_pos",            # log(1 + messages before this one in the conversation)
+    "own_share_so_far",        # share of the conversation so far written by the sender
+    "len_shift",               # log_words − sender's mean log_words in this conversation so far
+    "i_shift",                 # first_sing_rate − sender's mean so far in this conversation
+    "q_shift",                 # has_question − sender's mean so far in this conversation
+    "len_shift_game",          # log_words − sender's mean over all their earlier messages in the game
+    "reply_len_ratio",         # log_words − log_words of the partner's last message
+    "partner_asked_question",  # the partner's last message contained "?"
+    "partner_last_len",        # log_words of the partner's last message
+]
+SUSPICION_FEATURES = [         # from receiver annotations of EARLIER messages — reported with and without
+    "prev_msg_suspected",                # the previous message of the chat was suspected by its receiver
+    "prev_msg_suspected_missing",        # … that annotation is missing
+    "sender_suspected_partner_before",   # the sender (as receiver) already suspected one of the partner's messages
+    "sender_suspect_share",              # share of the partner's earlier messages the sender suspected
+]
+
+
+def context_features(df):
+    """Level 2 features. Every value uses only messages sent BEFORE the current one (never labels).
+
+    Needs text_masked_game (add_text_columns) and the style columns (add_style_columns).
+    Returns a DataFrame with CONTEXT_FEATURES + SUSPICION_FEATURES + prev_text + prev_partner_text.
+    """
+    import numpy as np
+    import pandas as pd
+
+    out = {}
+    d = df.sort_values(["conversation_id", "relative_message_index"])
+    for _, g in d.groupby("conversation_id", sort=False):
+        last_text = {}                          # speaker -> last masked text
+        last_len, last_q = {}, {}               # speaker -> log_words / has '?' of their last message
+        own_n = {}; own_len = {}; own_i = {}; own_q = {}   # running sums per speaker
+        suspicions = {}                         # speaker (as receiver) -> list of their 0/1 annotations so far
+        prev = None                             # previous row of this conversation
+        n_before = 0; run = 0
+        for idx, r in zip(g.index, g.itertuples(index=False)):
+            s, partner = r.speaker, r.receiver
+            n = own_n.get(s, 0)
+            row = {
+                "is_first_msg": int(prev is None),
+                "prev_same_speaker": int(prev is not None and prev.speaker == s),
+                "own_run": run if (prev is not None and prev.speaker == s) else 0,
+                "log_gap_abs": np.log1p(r.absolute_message_index - prev.absolute_message_index) if prev is not None else 0.0,
+                "log_conv_pos": np.log1p(n_before),
+                "own_share_so_far": n / n_before if n_before else 0.5,
+                "len_shift": r.log_words - own_len[s] / n if n else 0.0,
+                "i_shift": r.first_sing_rate - own_i[s] / n if n else 0.0,
+                "q_shift": r.has_question - own_q[s] / n if n else 0.0,
+                "reply_len_ratio": r.log_words - last_len[partner] if partner in last_len else 0.0,
+                "partner_asked_question": last_q.get(partner, 0),
+                "partner_last_len": last_len.get(partner, 0.0),
+                "prev_text": prev.text_masked_game if prev is not None else "",
+                "prev_partner_text": last_text.get(partner, ""),
+            }
+            sus = suspicions.get(s, [])
+            row["prev_msg_suspected"] = int(prev is not None and prev.receiver_suspects == 1)
+            row["prev_msg_suspected_missing"] = int(prev is None or pd.isna(prev.receiver_suspects))
+            row["sender_suspected_partner_before"] = int(any(v == 1 for v in sus))
+            row["sender_suspect_share"] = float(np.mean(sus)) if sus else 0.0
+            out[idx] = row
+            # ---- update the running state with the current message (used only by LATER messages)
+            run = run + 1 if (prev is not None and prev.speaker == s) else 1
+            own_n[s] = n + 1
+            own_len[s] = own_len.get(s, 0.0) + r.log_words
+            own_i[s] = own_i.get(s, 0.0) + r.first_sing_rate
+            own_q[s] = own_q.get(s, 0.0) + r.has_question
+            last_text[s], last_len[s], last_q[s] = r.text_masked_game, r.log_words, r.has_question
+            if not pd.isna(r.receiver_suspects):                    # the partner's annotation of THIS message
+                suspicions.setdefault(partner, []).append(int(r.receiver_suspects))
+            prev = r; n_before += 1
+    res = pd.DataFrame.from_dict(out, orient="index").loc[df.index]
+    # sender's verbosity over the whole game so far (all their conversations, by absolute message order)
+    gd = df.sort_values(["game_id", "absolute_message_index"])
+    game_mean = gd.groupby(["game_id", "speaker"]).log_words.transform(lambda x: x.shift(1).expanding().mean())
+    res["len_shift_game"] = (df.log_words - game_mean.loc[df.index]).fillna(0.0)
+    return res[CONTEXT_FEATURES + SUSPICION_FEATURES + ["prev_text", "prev_partner_text"]]
+
+
+def add_context_columns(df):
+    return df.join(context_features(df))
+
+
+def make_level2(model, context_cols=None, use_prev_text: bool = True, use_words: bool = True,
+                text_col: str = "text_masked_game", prev_col: str = "prev_partner_text") -> Pipeline:
+    """Level 2 = Level 1 (words + length) + the partner's previous message (2nd TF-IDF) + context features."""
+    from sklearn.preprocessing import StandardScaler
+
+    num = ["log_words"] + list(CONTEXT_FEATURES if context_cols is None else context_cols)
+    parts = []
+    if use_words:
+        parts.append(("words", make_tfidf(), text_col))
+    if use_prev_text:
+        parts.append(("prev_words", make_tfidf(ngram_range=(1, 2)), prev_col))
+    if num:
+        parts.append(("numeric", StandardScaler(), num))
+    return Pipeline([("features", ColumnTransformer(parts)), ("model", model)])
+
+
 # columns that must never be model inputs (identity of players / countries, labels, human annotations)
 NEVER_FEATURES = ["id", "speaker", "receiver", "speaker_country", "receiver_country", "game_id", "conversation_id",
                   "is_lie", "receiver_suspects", "deception_quadrant", "fold", "reply_to"]
