@@ -138,6 +138,9 @@ def check(df: pd.DataFrame) -> dict[str, bool]:
 def load_clean(path: Path = CLEAN_CSV) -> pd.DataFrame:
     df = pd.read_csv(path, encoding="utf-8-sig")
     df["text"] = df["text"].fillna("")  # a few messages are empty strings, keep them as ""
+    # 0/1 with gaps where the receiver didn't answer. A CSV stores that as float (0.0 / 1.0 / NaN);
+    # pandas' nullable integer type keeps it as 0 / 1 / <NA>.
+    df["receiver_suspects"] = df["receiver_suspects"].astype("Int64")
     return df
 
 

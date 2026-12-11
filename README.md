@@ -2,9 +2,9 @@
 
 Intro to Machine Learning, HEG Genève, 2026.
 
-**Question:** can a model tell, from a message sent during a game of Diplomacy, whether the sender is lying?
+Our question: can a model tell, from one message sent during a game of Diplomacy, if the sender is lying?
 
-**Why it matters:** in negotiation, lies are normally invisible. In this dataset every sender labelled their own messages as truthful or not, and every receiver said whether they believed them. So we can measure lie detection, and compare a model with the people who received the messages.
+Normally you can't know if someone lied in a negotiation. In this dataset the senders labelled their own messages as true or not, and the receivers said if they believed them. So we can measure how well a model detects lies, and compare it with the people who received the messages.
 
 ## Data
 
@@ -47,7 +47,13 @@ Peskov et al., *It Takes Two to Lie: One to Lie, and One to Listen* (ACL 2020). 
 
 Our first model (default tokenizer, `score_delta` only) was tested once. We then improved the model in cross-validation only (0.642 → 0.663), but on the test games both rank lies the same (ROC-AUC 0.692 vs 0.695). The gain was within the noise between folds.
 
-The model is as good as the humans, in the opposite way: humans rarely accuse, the model accuses often. It fails on short lies and on honest long messages from strong players.
+The model gets the same F1 as the humans, in the opposite way: humans rarely accuse, the model accuses often. It fails on short lies and on honest long messages from strong players.
+
+**Compared with the paper** (Peskov et al., same 2 test games, lie F1 × 100): human receivers 22.5, their logistic regressions 19.1–24.6, their best model (a neural network that reads the whole conversation) 27.0, **ours 23.8**. What they had that we didn't: the previous messages of the conversation, word order, and word lists from earlier deception research.
+
+## Open end: the model as an assistant ([notebook 04](notebooks/04_open_end_assistant.ipynb))
+
+When the model and the humans accuse the same number of messages (165), the humans are right more often (42 vs 31). But the receiver knows their own suspicion when they read a message, so the model can use it as an input. Together they do better than each alone (test lie F1 0.247 vs 0.226 for the humans and 0.225 for the model alone, on the messages the receivers answered). The effect is small (207 lies in the test), so we can't be sure it would hold on other games.
 
 ## Running it
 
@@ -56,7 +62,7 @@ pip install -r requirements.txt
 python prepare_data.py        # downloads the raw data if needed, writes data/processed/diplomacy_clean.csv
 ```
 
-Then run the notebooks in order (01, 02, 03), from top to bottom. Figures go to `results/figures/`, tables to `results/`.
+Then run the notebooks in order (01 to 04), from top to bottom. Figures go to `results/figures/`, tables to `results/`.
 
 ## Files
 
@@ -66,5 +72,7 @@ notebooks/
   01_data_and_decisions  what the data showed, and what we decided because of it
   02_levels              tokenization, levels 0–3, model comparison, other ideas (training set only)
   03_test_and_errors     threshold, test runs, what the model learnt, error analysis, limits
+  04_open_end_assistant  side experiment: model + the receiver's own suspicion
 results/                 cv_results.csv, test_results.csv, figures/
+presentation.pptx        the slides of our presentation (18 December)
 ```
